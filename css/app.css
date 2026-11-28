@@ -1147,3 +1147,16 @@ h3{font-family:var(--font-d);font-weight:500;letter-spacing:-.01em}
 .eye-strip i.on{background:#3FB4C4}
 .cam .ph[hidden]{display:none}
 .tl-item{grid-template-columns:minmax(44px,auto) 12px minmax(0,1fr)}.tl-item>.num{white-space:nowrap}
+/* Lời huấn luyện ngôn ngữ cơ thể */
+.body-dims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.body-dim{border-top:4px solid var(--t)}
+.bd-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bd-head b{font-size:14px;color:var(--t-ink);flex:1;min-width:0}
+.lv{display:inline-flex;gap:3px}.lv i{width:16px;height:6px;border-radius:3px;background:var(--soft-2)}.lv i.on{background:var(--t)}
+.lv-t{font-size:12.5px;font-weight:600;color:var(--t-ink)}
+.body-dim h4{font-size:15.5px;margin-top:10px}
+.body-dim p{font-size:14px;margin-top:6px}
+.body-dim .ev{display:flex;gap:6px;align-items:flex-start;color:var(--ink);background:var(--t-50);padding:8px 10px;border-radius:var(--r-sm)}
+.body-dim .ev svg{flex:none;margin-top:3px;color:var(--t-ink)}
+.away-fix{display:flex;gap:5px;align-items:flex-start;margin-top:3px;color:var(--good);font-size:12.5px}
+@media (max-width:760px){.body-dims{grid-template-columns:1fr}}

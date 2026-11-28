@@ -364,25 +364,45 @@ function reportSpeech(s, g, sample){
 /* Ngôn ngữ cơ thể đo bằng MediaPipe: 4 chỉ số dễ hiểu, dải ánh mắt theo thời gian, các quãng rời mắt có thể bấm để xem câu tương ứng. */
 function bodyCard(R, s){
   const b = R.bodyM, sc = b.scores || {}, pct = x => Math.round((x || 0) * 100), st = v => v == null ? 'warn' : v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad';
-  const stTxt = k => k === 'good' ? L('Tốt','Good') : k === 'bad' ? L('Cần sửa','Fix') : L('Cần chú ý','Watch');
+  const stTxt = k => k === 'good' ? L('Tốt','Good') : k === 'bad' ? L('Cần sửa','Fix') : k === 'none' ? L('Chưa chấm được','Not scored') : L('Cần chú ý','Watch');
   const g = b.gestureRatePerMin, sway = b.postureShiftsPerMin;
+  /* Có lời huấn luyện → trạng thái ô lấy theo mức của thang chấm (cùng nguồn với lời huấn luyện, không mâu thuẫn). */
+  const lvOf = k => { const d = R.bodyCoach && (R.bodyCoach.dimensions || []).find(x => x.key === k); return d ? d.level : undefined; };
+  const stLv = (k, fallback) => { const l = lvOf(k); return l === undefined ? fallback : l == null ? 'none' : l >= 4 ? 'good' : l === 3 ? 'warn' : 'bad'; };
   const tiles = [
-    [L('Ánh mắt','Eye contact'), `${pct(b.eyeContactRatio)}%`, st(sc.eye), L(`thời gian nhìn vào camera${b.lookDownRatio != null ? ` · nhìn xuống ${pct(b.lookDownRatio)}%` : ''}`, `of the time looking at the camera${b.lookDownRatio != null ? ` · looking down ${pct(b.lookDownRatio)}%` : ''}`), L('Nên trên 60%.','Aim for over 60%.')],
-    [L('Cử chỉ tay','Gestures'), `${g}`, st(sc.gesture), L('lần mỗi phút','per minute'), g < 4 ? L('Hơi ít. Dùng tay đếm ý hoặc chỉ ra con số.','A bit few. Count points or show numbers with your hands.') : g > 15 ? L('Hơi nhiều, dễ gây rối mắt.','A bit many, can distract.') : L('Vừa phải, tự nhiên.','Natural amount.')],
-    [L('Tư thế','Posture'), sway <= 2 && b.avgShoulderTiltDeg <= 5 ? L('Vững','Steady') : sway > 4 ? L('Đung đưa','Swaying') : L('Hơi lệch','Uneven'), st(sc.posture), L(`đổi tư thế ${sway} lần/phút · vai lệch ${b.avgShoulderTiltDeg}°`, `${sway} shifts/min · shoulders tilted ${b.avgShoulderTiltDeg}°`), ''],
-    [L('Biểu cảm','Expression'), `${pct(b.smileRatio)}%`, st(sc.expression), L('thời gian mỉm cười','of the time smiling'), b.smileRatio < .05 ? L('Thử mỉm cười ở mở bài và kết bài.','Try smiling at the opening and close.') : ''],
+    [L('Ánh mắt','Eye contact'), `${pct(b.eyeContactRatio)}%`, stLv('eye', st(sc.eye)), L(`thời gian nhìn vào camera${b.lookDownRatio != null ? ` · nhìn xuống ${pct(b.lookDownRatio)}%` : ''}`, `of the time looking at the camera${b.lookDownRatio != null ? ` · looking down ${pct(b.lookDownRatio)}%` : ''}`), L('Nên trên 60%.','Aim for over 60%.')],
+    [L('Cử chỉ tay','Gestures'), `${g}`, stLv('gestures', st(sc.gesture)), L('lần mỗi phút','per minute'), g < 4 ? L('Hơi ít. Dùng tay đếm ý hoặc chỉ ra con số.','A bit few. Count points or show numbers with your hands.') : g > 15 ? L('Hơi nhiều, dễ gây rối mắt.','A bit many, can distract.') : L('Vừa phải, tự nhiên.','Natural amount.')],
+    [L('Tư thế','Posture'), sway <= 2 && b.avgShoulderTiltDeg <= 5 ? L('Vững','Steady') : sway > 4 ? L('Đung đưa','Swaying') : L('Hơi lệch','Uneven'), stLv('posture', st(sc.posture)), L(`đổi tư thế ${sway} lần/phút · vai lệch ${b.avgShoulderTiltDeg}°`, `${sway} shifts/min · shoulders tilted ${b.avgShoulderTiltDeg}°`), ''],
+    [L('Biểu cảm','Expression'), `${pct(b.smileRatio)}%`, stLv('expression', st(sc.expression)), L('thời gian mỉm cười','of the time smiling'), b.smileRatio < .05 ? L('Thử mỉm cười ở mở bài và kết bài.','Try smiling at the opening and close.') : ''],
   ];
   const dur = Math.max(1, R.dur), tl = b.timeline || [];
   const strip = tl.length ? `<div class="eye-strip" role="img" aria-label="${L('Ánh mắt theo thời gian','Eye contact over time')}">${tl.map((p, i) => { const w = ((tl[i + 1] ? tl[i + 1].t : dur) - p.t) / dur * 100; return `<i class="${p.eye ? 'on' : ''}" style="width:${Math.max(0, w)}%"></i>`; }).join('')}</div>
     <div class="tl-ticks num">${Array.from({length:5}, (_, i) => `<span>${fmtT(Math.round(dur * i / 4))}</span>`).join('')}</div>
     <div class="legend"><span><i style="background:#3FB4C4;height:8px;width:14px;border-radius:3px"></i>${L('Nhìn camera','At the camera')}</span><span><i style="background:#F3D9CF;height:8px;width:14px;border-radius:3px"></i>${L('Rời mắt','Looking away')}</span></div>` : '';
-  const aways = (b.awayIntervals || []);
-  return `<div class="card" id="rep-body"><h3>${L('Ngôn ngữ cơ thể','Body language')}</h3><div class="sub">${L('Đo trên chính trình duyệt của bạn từ video: hướng đầu, ánh mắt, tay và vai.','Measured in your browser from the video: head direction, gaze, hands and shoulders.')}</div>
-    <div class="body-l">${tiles.map(([k, v, stt, sub, tip]) => `<div class="card"><div class="muted" style="font-size:13px">${k}</div><div style="font-size:24px;font-weight:700;margin-top:2px" class="num">${v}</div><div class="hint">${sub}</div><div class="status" style="color:var(--${stt})">${stTxt(stt)}</div>${tip ? `<p class="muted" style="font-size:13px;margin-top:6px">${tip}</p>` : ''}</div>`).join('')}</div>
+  const aways = (b.awayIntervals || []), bc = R.bodyCoach;
+  const coachFor = a => bc && (bc.moments || []).find(m => Math.abs(m.from - a.from) <= 1 && Math.abs(m.to - a.to) <= 1);
+  return `${bc ? bodyCoachHtml(bc) : ''}<div class="card ${bc ? 'mt' : ''}" id="rep-body"><h3>${bc ? L('Số đo chi tiết','Detailed measurements') : L('Ngôn ngữ cơ thể','Body language')}</h3><div class="sub">${L('Đo trên chính trình duyệt của bạn từ video: hướng đầu, ánh mắt, tay và vai.','Measured in your browser from the video: head direction, gaze, hands and shoulders.')}</div>
+    <div class="body-l">${tiles.map(([k, v, stt, sub, tip]) => `<div class="card"><div class="muted" style="font-size:13px">${k}</div><div style="font-size:24px;font-weight:700;margin-top:2px" class="num">${v}</div><div class="hint">${sub}</div><div class="status" style="color:var(--${stt === 'none' ? 'muted' : stt})">${stTxt(stt)}</div>${tip && !R.bodyCoach ? `<p class="muted" style="font-size:13px;margin-top:6px">${tip}</p>` : ''}</div>`).join('')}</div>
     ${strip ? `<div class="sec-t" style="margin-top:18px">${L('Ánh mắt theo thời gian','Eye contact over time')}</div>${strip}` : ''}
-    ${aways.length ? `<div class="sec-t" style="margin-top:16px">${L('Những lúc rời mắt từ 3 giây trở lên','Times you looked away for 3+ seconds')}</div><div class="tl-list">${aways.slice(0, 12).map(a => { const k = segIndexAt(R.segs, a.from); return `<button class="tl-item" ${k != null ? `data-act="jump" data-to="seg-${k}"` : ''}><span class="num muted">${fmtT(a.from)}–${fmtT(a.to)}</span><span class="dot" style="background:var(--sky)"></span><span>${awayLabel(a)}${k != null ? ` · “${esc(segText(R.segs[k]).slice(0, 70))}${segText(R.segs[k]).length > 70 ? '…' : ''}”` : ''}</span></button>`; }).join('')}</div>` : ''}
+    ${aways.length ? `<div class="sec-t" style="margin-top:16px">${L('Những lúc rời mắt từ 3 giây trở lên','Times you looked away for 3+ seconds')}</div><div class="tl-list">${aways.slice(0, 12).map(a => { const k = segIndexAt(R.segs, a.from); return `<button class="tl-item" ${k != null ? `data-act="jump" data-to="seg-${k}"` : ''}><span class="num muted">${fmtT(a.from)}–${fmtT(a.to)}</span><span class="dot" style="background:var(--sky)"></span><span>${awayLabel(a)}${k != null ? ` · “${esc(segText(R.segs[k]).slice(0, 70))}${segText(R.segs[k]).length > 70 ? '…' : ''}”` : ''}${coachFor(a) ? `<small class="away-fix">${ic('sparkles',12)} ${esc(coachFor(a).fix)}</small>` : ''}</span></button>`; }).join('')}</div>` : ''}
     ${b.faceVisibleRatio != null && b.faceVisibleRatio < .7 ? `<div style="margin-top:14px">${alertBox('warn', L(`Khuôn mặt chỉ nằm trong khung hình ${pct(b.faceVisibleRatio)}% thời gian nên số đo kém chính xác. Lần sau đặt camera ngang tầm mắt, đủ sáng, lùi ra để thấy cả vai.`, `Your face was in frame only ${pct(b.faceVisibleRatio)}% of the time, so these numbers are less reliable. Next time put the camera at eye level, with good light, and step back so your shoulders show.`))}</div>` : ''}
   </div>`;
+}
+/* Lời huấn luyện ngôn ngữ cơ thể (AI huấn luyện theo thang chấm 4 khía cạnh × 5 mức; mức do máy chủ tính từ số đo). */
+const BODY_DIM_NAME = {eye:() => L('Giao tiếp bằng mắt','Eye contact'), posture:() => L('Tư thế và độ vững','Posture & stability'), gestures:() => L('Cử chỉ tay','Hand gestures'), expression:() => L('Biểu cảm và năng lượng','Expression & energy'), setup:() => L('Cách quay video','Recording setup')};
+const BODY_DIM_TONE = {eye:'teal', posture:'steel', gestures:'mauve', expression:'sand', setup:'coral'};
+const LEVEL_NAME = [null, () => L('Cần sửa gấp','Needs urgent work'), () => L('Yếu','Weak'), () => L('Trung bình','Fair'), () => L('Tốt','Good'), () => L('Xuất sắc','Excellent')];
+function bodyCoachHtml(bc){
+  const tp = bc.top_priority || {};
+  return `<div class="card prio tone-${BODY_DIM_TONE[tp.dimension] || 'coral'}"><div class="prio-ic">${ic('star',22)}</div><div style="min-width:0"><span class="eyebrow">${L('Ưu tiên số 1 về ngôn ngữ cơ thể','#1 body-language focus')} · ${(BODY_DIM_NAME[tp.dimension] || BODY_DIM_NAME.setup)()}</span><h3>${esc(tp.action || '')}</h3>${bc.summary ? `<p class="muted">${esc(bc.summary)}</p>` : ''}${tp.drill ? `<div class="drill">${ic('mic',16)}<div><b>${L('Bài tập','Drill')}</b><span>${esc(tp.drill)}</span></div></div>` : ''}</div></div>
+    ${bc.confidence_note ? `<div class="mt">${alertBox('warn', esc(bc.confidence_note))}</div>` : ''}
+    <div class="body-dims mt">${(bc.dimensions || []).map(d => `<div class="card body-dim tone-${BODY_DIM_TONE[d.key]}">
+      <div class="bd-head"><b>${BODY_DIM_NAME[d.key]()}</b>${d.level ? `<span class="lv" title="${L('Mức','Level')} ${d.level}/5">${[1,2,3,4,5].map(i => `<i class="${i <= d.level ? 'on' : ''}"></i>`).join('')}</span><span class="lv-t">${LEVEL_NAME[d.level]()}</span>` : `<span class="lv-t muted">${L('Chưa chấm được','Not scored')}</span>`}</div>
+      <h4>${esc(d.headline)}</h4>
+      ${d.evidence ? `<p class="ev">${ic('chart',13)} ${esc(d.evidence)}</p>` : ''}${d.why ? `<p class="muted">${esc(d.why)}</p>` : ''}
+      ${d.fix ? `<div class="fix"><b>${L('Sửa:','Fix:')}</b><span>${esc(d.fix)}</span></div>` : ''}
+      ${d.drill ? `<div class="drill sm">${ic('mic',14)}<span>${esc(d.drill)}</span></div>` : ''}</div>`).join('')}</div>
+    ${(bc.strengths || []).length ? `<div class="card mt"><div class="sec-t">${L('Điểm mạnh','Strengths')}</div><ul class="unlock">${bc.strengths.map(x => `<li>${ic('check',16)}<span>${esc(x)}</span></li>`).join('')}</ul></div>` : ''}`;
 }
 const segIndexAt = (segs, sec) => { let k = null; segs.forEach((g, i) => { if(g.t <= sec + .5) k = i; }); return k; };
 function reportScript(s, g){
