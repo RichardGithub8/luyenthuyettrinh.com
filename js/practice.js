@@ -75,7 +75,7 @@ function adaptResult(base, v, text){
   const dur = Math.max(1, m.durationSec || base.dur);
   s.fillers = m.fillerCount || 0; s.dur = dur;
   s.report = {segs, weak, moments, unclear:f.unclear_words || [], paceRange:f.pace_range || m.paceRange || (base.lang === 'en' ? [120,160] : [170,230]),
-    marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(bm && bm.scores) || null, bodyM:bm,
+    marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(bm && bm.scores) || null, bodyM:bm, bodyCoach:f.body_coach || null,
     rewrites:(f.rewrites || []).map(w => ({old:w.original, neu:w.improved}))};
   return s;
 }
