@@ -146,7 +146,7 @@ function requestMedia(){
   });
 }
 function beginRec(r, stream, sim){
-  r.state = 'live'; r.sim = sim; r.stream = stream;
+  r.state = 'live'; r.sim = sim; r.stream = stream; r.startedAt = performance.now(); r.pausedMs = 0; r.pauseAt = 0;
   if(stream){
     try { r.ctx = new (window.AudioContext || window.webkitAudioContext)(); const src = r.ctx.createMediaStreamSource(stream); r.analyser = r.ctx.createAnalyser(); r.analyser.fftSize = 256; src.connect(r.analyser); } catch(e){}
     if(r.analyser){ try { const lv = r.ctx.createAnalyser(); lv.fftSize = 1024; r.ctx.createMediaStreamSource(stream).connect(lv); r.lv = lv; } catch(e){ r.lv = r.analyser; }
@@ -158,15 +158,37 @@ function beginRec(r, stream, sim){
 }
 function attachRec(){
   const r = S.rec; if(!r || r.state !== 'live') return;
-  const v = $('#camv'); if(v && r.stream && r.stream.getVideoTracks().length){ if(v.srcObject !== r.stream) v.srcObject = r.stream; const ph = $('#camph'); if(ph) ph.hidden = true; }
+  const v = $('#camv'); if(v && r.stream && r.stream.getVideoTracks().length){ if(v.srcObject !== r.stream) v.srcObject = r.stream; const ph = $('#camph'); if(ph) ph.hidden = true; startBody(r); }
   cancelAnimationFrame(r.raf); drawWave(r);
+}
+/* Bắt đầu đo ngôn ngữ cơ thể khi camera đã chạy (tải mô hình nếu chưa có). Lỗi → vẫn quay bình thường, chỉ không có số đo. */
+function startBody(r){
+  if(r.bt || r.btState) return;
+  r.btState = 'loading'; bodyTag(r);
+  Body.load().then(() => {
+    if(S.rec !== r || r.state !== 'live') return;
+    r.bt = Body.track(() => $('#camv'), recElapsedMs(r)); r.bt.pause(r.paused); r.btState = 'on'; bodyTag(r);
+  }).catch(() => { if(S.rec === r){ r.btState = 'error'; bodyTag(r); } });
+}
+/* Thời gian bản ghi thực sự đã chạy (trừ lúc tạm dừng), khớp với dòng thời gian của tệp ghi. */
+const recElapsedMs = r => r.startedAt ? performance.now() - r.startedAt - r.pausedMs - (r.paused && r.pauseAt ? performance.now() - r.pauseAt : 0) : 0;
+function bodyTag(r){
+  const el = $('#bodytag'); if(!el) return;
+  el.className = 'tag ' + (r.btState || '');
+  el.innerHTML = bodyTagText(r);
+}
+function bodyTagText(r){
+  return r.btState === 'on' ? `${ic('face',14)} ${L('Đang đo ánh mắt, cử chỉ, tư thế · xử lý ngay trên máy bạn','Measuring eye contact, gestures, posture · on your device')}`
+    : r.btState === 'error' ? `${ic('alert',14)} ${L('Trình duyệt này chưa đo được ngôn ngữ cơ thể. Video vẫn được lưu.','This browser can’t measure body language. Your video is still saved.')}`
+    : `<span class="spinner" style="width:12px;height:12px;border-width:2px"></span> ${L('Đang tải mô hình nhận diện…','Loading the detection model…')}`;
 }
 function tick(r){
   if(S.rec !== r || r.paused || r.state !== 'live') return;
-  r.t++; updateRecUI(r);
+  /* Đồng hồ theo thời gian thực (trừ lúc tạm dừng), không đếm nhịp setInterval: nhịp có thể bị trễ khi máy bận (vd. đang đo ngôn ngữ cơ thể). */
+  const nt = Math.round(recElapsedMs(r) / 1000) + (r.ff || 0); if(nt <= r.t) return; const prevT = r.t; r.t = nt; updateRecUI(r);
   if(plan().live){
     const g = GOALS[S.draft.goal], measured = liveTip(r);
-    const tip = measured ? {at:fmtT(r.t), text:measured} : LIVE_TIPS.includes(r.t % 60) ? {q:true, at:fmtT(r.t), text:`${g.persona}: “${tx(g.questions[r.qi++ % g.questions.length])}”`} : null;
+    const tip = measured ? {at:fmtT(r.t), text:measured} : Array.from({length:Math.min(5, r.t - prevT)}, (_, i) => r.t - i).some(x => LIVE_TIPS.includes(x % 60)) ? {q:true, at:fmtT(r.t), text:`${g.persona}: “${tx(g.questions[r.qi++ % g.questions.length])}”`} : null;
     if(tip){ r.tips.unshift(tip); const live = $('#live'); if(live){ if(r.tips.length === 1) live.innerHTML = ''; live.insertAdjacentHTML('afterbegin', tipHtml(tip)); } }
   }
   const max = S.draft.placement ? 60 : CONFIG.maxRecordSec;
@@ -237,21 +259,24 @@ function liveTip(r){
   const ok = (k, gap) => { if(m.cool[k] && r.t - m.cool[k] < gap) return false; m.cool[k] = r.t; return true; };
   if(m.talkRun >= 25000 && ok('run', 30)) return L(`Bạn đã nói liền ${Math.round(m.talkRun/1000)} giây không ngắt hơi. Dừng một nhịp sau ý vừa rồi để người nghe kịp theo.`, `You’ve spoken for ${Math.round(m.talkRun/1000)} seconds without a breath. Pause after this point so listeners can keep up.`);
   if(m.silRun >= 4000 && m.voicedMs > 3000 && ok('sil', 20)) return L('Bạn đã im lặng 4 giây. Hít một hơi, nhìn lại ý tiếp theo rồi nói tiếp.', 'You’ve been silent for 4 seconds. Take a breath, check your next point and carry on.');
+  if(r.bt && r.bt.awayRun >= 5000 && ok('eye', 25)) return L('Bạn đã rời mắt khỏi camera 5 giây. Ngước lên nhìn thẳng vào camera như nhìn vào người nghe.', 'You’ve looked away from the camera for 5 seconds. Look up into the lens as if at your listener.');
   if(m.quiet >= 6000 && ok('quiet', 30)) return L('Giọng đang hơi nhỏ. Nói to và rõ hơn một chút, như đang nói với người ở cuối phòng.', 'Your voice is a bit quiet. Speak up a little, as if to someone at the back of the room.');
   return null;
 }
-function releaseRec(r){ clearInterval(r.timer); clearInterval(r.lvTimer); r.lv = null; cancelAnimationFrame(r.raf); if(r.stream) r.stream.getTracks().forEach(t => t.stop()); try { if(r.ctx) r.ctx.close(); } catch(e){} }
+function releaseRec(r){ clearInterval(r.timer); clearInterval(r.lvTimer); r.lv = null; if(r.bt){ r.bt.dispose(); r.bt = null; } cancelAnimationFrame(r.raf); if(r.stream) r.stream.getTracks().forEach(t => t.stop()); try { if(r.ctx) r.ctx.close(); } catch(e){} }
 function cleanupRec(){ const r = S.rec; if(!r) return; if(r.mr && r.mr.state !== 'inactive'){ r.mr.onstop = null; try { r.mr.stop(); } catch(e){} } releaseRec(r); S.rec = null; }
 function stopRec(){
   const r = S.rec; if(!r || r.state !== 'live') return;
   const d = S.draft, dur = Math.max(r.t, 5);
   clearInterval(r.timer); cancelAnimationFrame(r.raf);
+  const body = r.bt ? r.bt.stop() : null; r.bt = null;
   const done = blob => {
     releaseRec(r); S.rec = null;
     if(!blob || !blob.size){ toast(L('Không thu được âm thanh. Hãy kiểm tra micro rồi ghi lại.','No audio was captured. Check your microphone and record again.'), 'err'); return go(d.placement ? 'bai-test' : 'luyen-tap'); }
     const kind = d.kind === 'video' ? 'video' : 'audio';
-    if(r.m && r.m.voicedMs < VOICE_MIN_MS){ S.silent = {blob, dur, kind}; S.modal = {type:'silent'}; return render(); }
-    Practice.startMedia(blob, dur, kind, 'recording');
+    const bm = kind === 'video' && body && body.samples >= 5 ? body : null;
+    if(r.m && r.m.voicedMs < VOICE_MIN_MS){ S.silent = {blob, dur, kind, bm}; S.modal = {type:'silent'}; return render(); }
+    Practice.startMedia(blob, dur, kind, 'recording', bm);
   };
   if(r.mr && r.mr.state !== 'inactive'){ r.mr.onstop = () => done(new Blob(r.chunks, {type:r.mr.mimeType || (d.kind === 'video' ? 'video/webm' : 'audio/webm')})); r.mr.stop(); }
   else done(null);
@@ -385,7 +410,7 @@ const ACTIONS = {
   copy(el){ const v = el.dataset.v; const ok = () => toast(L('Đã sao chép','Copied')); try { navigator.clipboard.writeText(v).then(ok, () => toast(v)); } catch(e){ toast(v); } },
   'ui-lang'(el){ I18N.set(el.dataset.v); if(S.data){ S.data.profile.ui = I18N.ui; save(); } render(); },
   'silent-retry'(){ S.silent = null; S.modal = null; if(S.draft) startRec(); else render(); },
-  'silent-send'(){ const x = S.silent; S.silent = null; S.modal = null; if(x) Practice.startMedia(x.blob, x.dur, x.kind, 'recording'); else render(); },
+  'silent-send'(){ const x = S.silent; S.silent = null; S.modal = null; if(x) Practice.startMedia(x.blob, x.dur, x.kind, 'recording', x.bm); else render(); },
   'modal-close'(){ const M = S.modal; if(M && M.type === 'silent') S.silent = null; if(M && M.type === 'pay' && M.step === 'redirect') return; if(M && M.type === 'pay') S.pendingAfterPay = null; S.modal = null; render(); },
   'modal-go'(el){ S.modal = null; go(el.dataset.to); },
   'start-goal'(el){ S.ob.goal = el.dataset.goal; go('bat-dau'); },
@@ -421,7 +446,7 @@ const ACTIONS = {
   'make-default'(){ S.data.profile.goal = S.draft.goal; save(); toast(L('Đã đặt làm mục tiêu mặc định','Set as your default goal')); render(); },
   'd-lang'(el){ S.draft.lang = el.dataset.v; render(); },
   'd-prompt'(el){ S.draft.promptIdx = +el.dataset.i; S.draft.custom = ''; render(); },
-  'd-kind'(el){ if(el.dataset.locked){ const f = el.dataset.v === 'upload' ? 'upload' : 'video'; toast(f === 'upload' ? L('Tải file có sẵn có trong gói Pass, Premium và Team','Uploading files is part of Pass, Premium and Team') : L('Quay video có trong gói Pass, Premium và Team','Video is part of Pass, Premium and Team')); return openPay(null, planFor(f)); } S.draft.kind = el.dataset.v; S.fileErr = ''; render(); },
+  'd-kind'(el){ if(el.dataset.locked){ const f = el.dataset.v === 'upload' ? 'upload' : 'video'; toast(f === 'upload' ? L('Tải file có sẵn có trong gói Pass, Premium và Team','Uploading files is part of Pass, Premium and Team') : L('Quay video có trong gói Pass, Premium và Team','Video is part of Pass, Premium and Team')); return openPay(null, planFor(f)); } S.draft.kind = el.dataset.v; S.fileErr = ''; if(el.dataset.v === 'video') Body.load().catch(() => {}); render(); },
   'leave-lesson'(){ S.draft.lessonId = null; render(); },
   begin(){
     const d = S.draft;
@@ -433,9 +458,9 @@ const ACTIONS = {
   'rec-retry'(){ requestMedia(); },
   'rec-audio-only'(){ S.draft.kind = 'audio'; requestMedia(); },
   'rec-sim'(){ beginRec(S.rec, null, true); },
-  'rec-pause'(){ const r = S.rec; if(!r) return; r.paused = !r.paused; if(r.mr){ try { r.paused ? r.mr.pause() : r.mr.resume(); } catch(e){} } $('#pausebtn').textContent = r.paused ? L('Tiếp tục','Resume') : L('Tạm dừng','Pause'); const pb = $('#pausebtn').parentElement.querySelector('svg'); if(pb) pb.outerHTML = ic(r.paused ? 'play' : 'pause', 18); $('#recst').textContent = r.paused ? L('Tạm dừng','Paused') : L('Đang ghi','Recording'); $('#recdot').classList.toggle('paused', r.paused); $('#recpill').classList.toggle('paused', r.paused); },
+  'rec-pause'(){ const r = S.rec; if(!r) return; r.paused = !r.paused; if(r.paused) r.pauseAt = performance.now(); else if(r.pauseAt){ r.pausedMs += performance.now() - r.pauseAt; r.pauseAt = 0; } if(r.bt) r.bt.pause(r.paused); if(r.mr){ try { r.paused ? r.mr.pause() : r.mr.resume(); } catch(e){} } $('#pausebtn').textContent = r.paused ? L('Tiếp tục','Resume') : L('Tạm dừng','Pause'); const pb = $('#pausebtn').parentElement.querySelector('svg'); if(pb) pb.outerHTML = ic(r.paused ? 'play' : 'pause', 18); $('#recst').textContent = r.paused ? L('Tạm dừng','Paused') : L('Đang ghi','Recording'); $('#recdot').classList.toggle('paused', r.paused); $('#recpill').classList.toggle('paused', r.paused); },
   'rec-stop'(){ stopRec(); },
-  'rec-ff'(){ const r = S.rec; if(!r) return; r.t = Math.min(CONFIG.maxRecordSec - 1, r.t + 60); updateRecUI(r); },
+  'rec-ff'(){ const r = S.rec; if(!r) return; const add = Math.min(CONFIG.maxRecordSec - 1, r.t + 60) - r.t; r.ff = (r.ff || 0) + add; r.t += add; updateRecUI(r); },
   'rec-cancel'(){ const pl = S.draft && S.draft.placement, lesson = S.draft && S.draft.lessonId; cleanupRec(); toast(L('Đã hủy bản ghi','Recording discarded')); if(pl){ S.draft = null; go('bai-test'); } else if(lesson) go('bai-hoc', {id:lesson}); else go('luyen-tap'); },
   'upload-retry'(){ if(!navigator.onLine){ toast(L('Vẫn chưa có mạng. Kết nối lại rồi thử.','Still offline. Reconnect and retry.'), 'err'); return; } Practice.runUpload(); render(); },
   'upload-cancel'(){ Practice.cancelUpload(); toast(L('Đã hủy tải lên','Upload cancelled')); go('luyen-tap'); },

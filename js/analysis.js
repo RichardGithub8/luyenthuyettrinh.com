@@ -103,6 +103,8 @@ function noteText(n){
     eye_low:() => L(`Giao tiếp bằng mắt thấp (${d.ratio}% thời gian nhìn vào khán giả).`, `Low eye contact (${d.ratio}% of the time looking at the audience).`),
     gesture_low:() => L(`Ít cử chỉ tay (${d.perMin} lần mỗi phút).`, `Few hand gestures (${d.perMin} per minute).`),
     posture_sway:() => L(`Tư thế đung đưa nhiều (${d.perMin} lần đổi tư thế mỗi phút).`, `A lot of swaying (${d.perMin} posture shifts per minute).`),
+    face_missing:() => L(`Khuôn mặt chỉ nằm trong khung hình ${d.ratio}% thời gian. Đặt camera ngang tầm mắt, lùi ra để thấy cả vai.`, `Your face was in frame only ${d.ratio}% of the time. Put the camera at eye level and step back so your shoulders show.`),
+    look_down:() => L(`Bạn nhìn xuống ${d.ratio}% thời gian, thường là nhìn ghi chú. Đặt ghi chú ngay dưới camera và chỉ liếc khi chuyển ý.`, `You looked down ${d.ratio}% of the time, usually at notes. Put notes just below the camera and glance only between points.`),
     expression_flat:() => L('Gương mặt ít biểu cảm. Thử mỉm cười ở phần mở và kết.', 'Little facial expression. Try smiling at the opening and close.'),
   };
   return T[n.code] ? T[n.code]() : '';
@@ -167,4 +169,10 @@ function coursePath(goal, data){
   }
   const reason = l => hasData && sk[l.skill] != null && sk[l.skill] < 72 ? L(`Điểm ${tx(SKILL[l.skill]).toLowerCase()} gần đây của bạn: ${sk[l.skill]}`, `Your recent ${tx(SKILL[l.skill]).toLowerCase()} score: ${sk[l.skill]}`) : '';
   return {list:[...ordered, ...done], next:ordered[0] || null, done:done.length, total:ls.length, sk, hasData, reason};
+}
+
+/* Quãng rời mắt khỏi camera (từ số đo MediaPipe). */
+function awayLabel(a){
+  const k = {down:L('nhìn xuống','looking down'), side:L('nhìn sang bên','looking aside'), off:L('ra khỏi khung hình','out of frame')}[a.kind] || '';
+  return L(`Rời mắt ${Math.round(a.to - a.from)} giây (${k})`, `Looked away ${Math.round(a.to - a.from)}s (${k})`);
 }

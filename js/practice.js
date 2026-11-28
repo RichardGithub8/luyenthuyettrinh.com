@@ -66,14 +66,16 @@ function adaptResult(base, v, text){
   fillers.slice(0, 6).forEach(x => marks.push({type:'filler', t:x.start, s:segFor(segs, x.start), label:L(`Từ đệm “${x.text}”`, `Filler “${x.text}”`)}));
   (m.longPauses || []).slice(0, 4).forEach(x => marks.push({type:'pace', t:x.start, s:segFor(segs, x.start), label:L(`Ngắt nghỉ ${x.durationSec} giây`, `${x.durationSec}s pause`)}));
   const moments = (f.moments || []).map(m => ({...m, s:segFor(segs, m.start_sec)}));
-  const MT = {pace:'pace', pause:'pace', filler:'filler', clarity:'filler', emphasis:'pace'};
+  const MT = {pace:'pace', pause:'pace', filler:'filler', clarity:'filler', emphasis:'pace', body:'eye'};
   if(moments.length) moments.forEach(m => { if(m.s != null) marks.push({type:MT[m.type] || 'structure', t:m.start_sec, s:m.s, label:m.what}); });
   else weak.forEach(w => { if(w.s != null) marks.push({type:'structure', t:segs[w.s].t, s:w.s, label:w.title}); });
+  const bm = r.body_metrics || null;
+  ((bm && bm.awayIntervals) || []).slice(0, 6).forEach(a => marks.push({type:'eye', t:a.from, s:segFor(segs, a.from), label:awayLabel(a)}));
   marks.sort((a, b) => a.t - b.t);
   const dur = Math.max(1, m.durationSec || base.dur);
   s.fillers = m.fillerCount || 0; s.dur = dur;
   s.report = {segs, weak, moments, unclear:f.unclear_words || [], paceRange:f.pace_range || m.paceRange || (base.lang === 'en' ? [120,160] : [170,230]),
-    marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(r.body_metrics && r.body_metrics.scores) || null,
+    marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(bm && bm.scores) || null, bodyM:bm,
     rewrites:(f.rewrites || []).map(w => ({old:w.original, neu:w.improved}))};
   return s;
 }
@@ -134,9 +136,9 @@ const Practice = {
     return this.accept(v, {lessonId:d.lessonId, text});
   },
   /* Tạo buổi luyện, tải tệp lên Storage, báo hoàn tất. Dùng cho cả ghi âm/quay video lẫn tải file. */
-  startMedia(file, dur, kind, name){
+  startMedia(file, dur, kind, name, body){
     if(!navigator.onLine){ toast(L('Bạn đang ngoại tuyến. Kết nối mạng rồi thử lại.','You’re offline. Reconnect and try again.'), 'err'); return; }
-    S.upload = {file:{name:name || file.name || 'recording', size:file.size, type:file.type, dur}, blob:file, kind, source:name === 'recording' ? 'recording' : 'upload', draft:{...S.draft}, pct:0, status:'uploading', ctl:{}};
+    S.upload = {file:{name:name || file.name || 'recording', size:file.size, type:file.type, dur}, blob:file, kind, source:name === 'recording' ? 'recording' : 'upload', draft:{...S.draft}, pct:0, status:'uploading', ctl:{}, body:body || null};
     go('tai-len'); this.runUpload();
   },
   async runUpload(){
@@ -147,6 +149,8 @@ const Practice = {
       await putSigned(u.created.upload.signedUrl, u.blob, upd, u.ctl);
       if(S.upload !== u) return;
       upd(100);
+      /* Số đo ngôn ngữ cơ thể phải tới máy chủ TRƯỚC khi báo hoàn tất (lúc đó AI bắt đầu chấm). Lỗi ở đây không chặn việc nộp bài. */
+      if(u.body && !u.bodySent){ try { await api(`/sessions/${u.created.session.id}/body-metrics`, {method:'POST', body:u.body}); } catch(e){} u.bodySent = true; }
       const v = await api(`/sessions/${u.created.session.id}/upload-complete`, {method:'POST', body:{durationSec:Math.max(1, u.file.dur || 1)}});
       if(S.upload !== u) return;
       S.upload = null; S.draft = u.draft.placement ? S.draft : null;
