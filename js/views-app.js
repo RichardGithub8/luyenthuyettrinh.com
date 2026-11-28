@@ -139,7 +139,7 @@ function vRecord(){
           <span class="rec-pill ${r.paused ? 'paused' : ''}" id="recpill"><span class="rec-dot ${r.paused?'paused':''}" id="recdot"></span><span id="recst">${r.paused ? L('Tạm dừng','Paused') : L('Đang ghi','Recording')}</span></span>
           <span class="hint num">${d.placement ? L('Tự dừng ở 01:00','Stops at 01:00') : L(`Tối đa ${fmtT(max)}`, `Max ${fmtT(max)}`)}${freeCap ? ' · ' + L(`Gói ${planName()} phân tích tối đa ${fmtT(freeCap)}`, `${planName()} analyses up to ${fmtT(freeCap)}`) : ''}</span>
         </div>
-        ${d.kind === 'video' ? `<div class="cam"><video id="camv" autoplay muted playsinline></video><div class="ph" id="camph">${r.sim ? L('Camera giả lập (bản thử nghiệm)','Simulated camera (beta)') : L('Đang mở camera…','Opening camera…')}</div><span class="tag">${ic('face',14)} ${L('Theo dõi ánh mắt và cử chỉ','Tracking eye contact and gestures')}</span></div>` : ''}
+        ${d.kind === 'video' ? `<div class="cam"><video id="camv" autoplay muted playsinline></video><div class="ph" id="camph">${r.sim ? L('Camera giả lập (bản thử nghiệm)','Simulated camera (beta)') : L('Đang mở camera…','Opening camera…')}</div><span class="tag">${ic('video',14)} ${L('Video được lưu để bạn xem lại','Saved so you can watch it back')}</span></div>` : ''}
         <div class="studio-timer"><div class="timer num" id="timer" aria-live="off">${fmtT(r.t)}</div></div>
         <canvas class="wv" id="wv" aria-hidden="true"></canvas>
         <div class="rec-track" aria-hidden="true"><b id="rec-prog" style="width:${Math.min(100, r.t/max*100)}%"></b>${freeCap ? `<i class="cap" style="left:${freeCap/max*100}%"><span>${fmtT(freeCap)}</span></i>` : ''}</div>
@@ -149,14 +149,15 @@ function vRecord(){
           <button class="btn btn-primary btn-lg" data-act="rec-stop">${ic('stop',16)} ${L('Kết thúc và nộp bài','Finish and submit')}</button>
         </div>
         <div class="kpis">
-          <div class="kpi" id="kpi-wpm"><div class="k">${ic('gauge',15)} ${L('Tốc độ','Pace')}</div><div class="v num" id="k-wpm">–</div><div class="k">${L('từ/phút','wpm')} · 120–150</div></div>
-          <div class="kpi"><div class="k">${ic('quote',15)} ${L('Từ đệm','Fillers')}</div><div class="v num" id="k-fill">${r.fill}</div><div class="k">${L('lần','times')}</div></div>
-          <div class="kpi"><div class="k">${ic('clock',15)} ${L('Ngắt nghỉ','Pauses')}</div><div class="v num" id="k-pause">${r.pause}</div><div class="k">&gt; 2s</div></div>
+          <div class="kpi"><div class="k">${ic('mic',15)} ${L('Âm lượng','Volume')}</div><div class="v" id="k-lvl-t" style="font-size:18px">${r.m ? L('Tốt','Good') : '–'}</div><div class="lvl"><b id="k-lvl"></b></div></div>
+          <div class="kpi"><div class="k">${ic('wave',15)} ${L('Thời gian nói','Speaking time')}</div><div class="v num" id="k-talk">${r.m && r.t ? Math.min(100, Math.round(r.m.voicedMs/(r.t*10))) + '%' : '–'}</div><div class="k">${L('trên tổng thời gian','of the time so far')}</div></div>
+          <div class="kpi"><div class="k">${ic('clock',15)} ${L('Ngắt nghỉ dài','Long pauses')}</div><div class="v num" id="k-pause">${r.m ? r.m.pauses : '–'}</div><div class="k">${L('trên 2,5 giây','over 2.5 seconds')}</div></div>
         </div>
+        <p class="hint" style="margin-top:8px">${r.sim ? L('Micro giả lập không có số đo thật.','A simulated mic has no real measurements.') : L('Đo trực tiếp từ micro. Tốc độ nói và từ đệm được đếm chính xác trong báo cáo sau khi nộp.','Measured live from your mic. Pace and filler words are counted precisely in the report after you submit.')}</p>
         <div class="demo-note">${r.sim ? L('Đang dùng micro giả lập (bản thử nghiệm).','Using a simulated microphone (beta).') : L('Đang ghi bằng micro của bạn. Bản ghi được lưu vào Thư viện.','Recording with your microphone. It will be saved to your Library.')} ${d.placement ? '' : `· <button class="btn-link" style="font-size:12px" data-act="rec-ff">${L('Tua nhanh +1 phút (bản thử)','Skip ahead +1 min (beta)')}</button>`}</div>
       </section>
       ${gate(`<aside class="coach"><div class="coach-head"><span class="avatar coach-av">${initials}<i class="live-dot"></i></span><div><div class="t"><h3>${L('Nhắc nhở thời gian thực','Live coaching')}</h3>${proChip()}</div><div class="sub">${g.persona}, ${tx(g.role).toLowerCase()}, ${L('đang nghe','is listening')}</div></div></div><div class="live" id="live">${r.tips.map(tipHtml).join('') || `<p class="coach-empty">${ic('sparkles',18)}<span>${L('Gợi ý và câu hỏi của khán giả AI sẽ hiện ở đây.','Tips and AI audience questions will appear here.')}</span></p>`}</div></aside>`,
-        L('Nhắc nhở thời gian thực','Live coaching'), L('AI nhắc ngay khi bạn nói quá nhanh, dùng từ đệm, và đặt câu hỏi phản biện trong lúc bạn nói.','AI nudges you when you rush or use fillers, and asks questions while you speak.'), 'live')}
+        L('Nhắc nhở thời gian thực','Live coaching'), L('Nhắc ngay khi bạn nói liền không ngắt hơi, im lặng quá lâu hoặc nói quá nhỏ, và khán giả AI đặt câu hỏi trong lúc bạn nói.','Nudges you when you talk without a breath, go silent too long or speak too quietly, and the AI audience asks questions while you speak.'), 'live')}
     </div>`);
 }
 const overNote = r => !S.draft.placement && r.t > plan().maxAnalyzeSec ? alertBox('warn', L(`Bài đã dài hơn ${plan().maxAnalyzeSec/60} phút, giới hạn của gói ${planName()}. Khi kết thúc, bài sẽ được lưu vào Thư viện và phân tích khi bạn nâng cấp.`, `You’re past ${plan().maxAnalyzeSec/60} minutes, the ${planName()} limit. When you finish, the talk is saved to your Library and analysed when you upgrade.`)) : '';
@@ -278,10 +279,10 @@ function vReport(sample){
 `;
   const overview = `<div class="card rep-hero" id="rep-top"><div class="rep-top">${ring(s.score, 168, true)}<div style="min-width:0">
       <div class="chips" style="margin-bottom:12px"><span class="chip blue">${L('Trình độ','Level')}: ${levelName(s.score)}</span>${prev ? `<span class="chip ${s.score >= prev.score ? 'good' : 'bad'}">${s.score >= prev.score ? '+' : ''}${s.score - prev.score} ${L('so với lần trước','vs. last time')}</span>` : ''}<span class="chip line">${isScript ? s.script.weakTotal + ' ' + L('từ thừa','filler words') : s.fillers + ' ' + L('từ đệm','fillers')}</span></div>
-      <h3 style="font-size:19px">${L(`Mạnh nhất: ${tx(crit[ranked[0]]).toLowerCase()}. Cần ưu tiên: ${tx(crit[ranked[ranked.length-1]]).toLowerCase()}.`, `Strongest: ${tx(crit[ranked[0]]).toLowerCase()}. Focus next on: ${tx(crit[ranked[ranked.length-1]]).toLowerCase()}.`)}</h3>
+      <h3 style="font-size:19px">${s.priority ? L(`Mạnh nhất: ${tx(crit[ranked[0]]).toLowerCase()}. Ưu tiên lần sau: ${esc(s.priority.title.charAt(0).toLowerCase() + s.priority.title.slice(1))}.`, `Strongest: ${tx(crit[ranked[0]]).toLowerCase()}. Next focus: ${esc(s.priority.title.charAt(0).toLowerCase() + s.priority.title.slice(1))}.`) : L(`Mạnh nhất: ${tx(crit[ranked[0]]).toLowerCase()}. Cần ưu tiên: ${tx(crit[ranked[ranked.length-1]]).toLowerCase()}.`, `Strongest: ${tx(crit[ranked[0]]).toLowerCase()}. Focus next on: ${tx(crit[ranked[ranked.length-1]]).toLowerCase()}.`)}</h3>
       <p class="muted" style="margin-top:6px;font-size:14px">${isScript ? L(`Kịch bản ${s.script.wc} từ, ${s.script.paras} đoạn, khoảng ${fmtDur(s.script.estSec)} khi nói.`, `${s.script.wc} words in ${s.script.paras} paragraphs, about ${fmtDur(s.script.estSec)} spoken.`) : L(`Người nghe AI: ${g.persona}, ${tx(g.role).toLowerCase()}.`, `AI listener: ${g.persona}, ${tx(g.role).toLowerCase()}.`)}</p>
       <div class="crit">${ranked.map(k => barRow(tx(crit[k]), s.c[k])).join('')}</div>
-    </div></div>${s.server && (s.summary || s.strengths.length) ? aiSummaryInner(s) : ''}</div>`;
+    </div></div>${s.server && (s.summary || s.strengths.length) ? aiSummaryInner(s, crit) : ''}</div>${s.priority ? priorityCard(s.priority) : ''}`;
   const sections = {'rep-top':overview, ...(isScript ? reportScript(s, g) : reportSpeech(s, g, sample))};
   const tabs = repTabs(isScript).filter(([id]) => sections[id]);
   const wanted = tabs.some(([id]) => id === S.params.sec) ? S.params.sec : null; // link có chỉ định tab (vd. "Xem lỗi" ở Tổng quan)
@@ -299,8 +300,17 @@ function repTabs(isScript){
 function repNav(tabs, cur, sample){
   return `<nav class="rep-nav ${sample ? 'pub' : ''}" role="tablist" aria-label="${L('Báo cáo','Report')}">${tabs.map(([id, l, tone]) => `<button role="tab" class="tone-${tone} ${id === cur ? 'on' : ''}" aria-selected="${id === cur}" data-act="rep-sec" data-to="${id}">${l}</button>`).join('')}</nav>`;
 }
-function aiSummaryInner(s){
-  return `<div class="rep-summary"><h3>${ic('sparkles',18)} ${L('Nhận xét tổng quan','Overview')}</h3>${s.summary ? `<p style="margin-top:8px">${esc(s.summary)}</p>` : ''}
+/* Một việc quan trọng nhất cho lần luyện sau, kèm bài tập làm ngay. */
+function priorityCard(p){
+  return `<div class="card prio tone-coral mt"><div class="prio-ic">${ic('star',22)}</div><div style="min-width:0"><span class="eyebrow">${L('Ưu tiên số 1 cho lần sau','Your #1 focus for next time')}</span><h3>${esc(p.title)}</h3>${p.why ? `<p class="muted">${esc(p.why)}</p>` : ''}${p.drill ? `<div class="drill">${ic('mic',16)}<div><b>${L('Bài tập 2 phút','2-minute drill')}</b><span>${esc(p.drill)}</span></div></div>` : ''}</div></div>`;
+}
+/* Lý do của từng điểm do AI chấm (nội dung, cấu trúc...). */
+function reasonsHtml(s, crit){
+  const ks = Object.keys(s.reasons || {}).filter(k => s.reasons[k] && crit[k] && s.c[k] != null);
+  return ks.length ? `<div class="sec-t" style="margin-top:14px">${L('Vì sao có điểm này','Why these scores')}</div><div class="reasons">${ks.map(k => `<details><summary><span>${tx(crit[k])}</span><b class="num ${sCls(s.c[k])}">${s.c[k]}</b></summary><p>${esc(s.reasons[k])}</p></details>`).join('')}</div>` : '';
+}
+function aiSummaryInner(s, crit){
+  return `<div class="rep-summary"><h3>${ic('sparkles',18)} ${L('Nhận xét tổng quan','Overview')}</h3>${s.summary ? `<p style="margin-top:8px">${esc(s.summary)}</p>` : ''}${crit ? reasonsHtml(s, crit) : ''}
     ${s.strengths.length ? `<div class="sec-t" style="margin-top:14px">${L('Điểm mạnh','Strengths')}</div><ul class="unlock" style="margin-top:6px">${s.strengths.map(x => `<li>${ic('check',16)}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
     ${s.notes.some(x => noteText(x)) ? `<div class="sec-t" style="margin-top:14px">${L('Về cách nói','Delivery')}</div><ul class="unlock" style="margin-top:6px">${s.notes.map(x => noteText(x)).filter(Boolean).map(x => `<li>${ic('info',16)}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -309,6 +319,28 @@ function weakList(items, goal, quote){
   return items.map((w,i) => { const t = weakText(w, goal); return `<div class="weak-item"><span class="ix">${i+1}</span><div style="min-width:0"><h4>${t.title}</h4><p class="muted" style="font-size:14px;margin-top:4px">${t.detail}</p>${quote(w)}<div class="fix"><b>${L('Sửa:','Fix:')}</b><span>${t.fix}</span></div></div></div>`; }).join('');
 }
 const segText = sg => sg.p.map(x => x[1]).join('');
+const MOMENT_TYPE = {pace:['teal', () => L('Tốc độ','Pace')], pause:['teal', () => L('Ngắt nghỉ','Pause')], filler:['coral', () => L('Từ đệm','Filler')], clarity:['coral', () => L('Rõ lời','Clarity')], emphasis:['sand', () => L('Nhấn nhá','Emphasis')], wording:['mauve', () => L('Diễn đạt','Wording')], structure:['steel', () => L('Cấu trúc','Structure')], content:['steel', () => L('Nội dung','Content')]};
+/* Các khoảnh khắc cụ thể (theo giây) mà huấn luyện viên sẽ dừng băng lại để sửa. */
+function momentsHtml(R){
+  if(!R.moments || !R.moments.length) return '';
+  return `<div class="card" id="rep-moments"><h3>${L('Khoảnh khắc cần sửa','Moments to fix')}</h3><div class="sub">${L('Những chỗ cụ thể trong bài, theo thứ tự thời gian. Dấu “/” là chỗ nên ngắt hơi.','Specific places in your talk, in time order. “/” marks where to pause.')}</div>
+    <div class="moments">${R.moments.map(m => { const [tone, label] = MOMENT_TYPE[m.type] || MOMENT_TYPE.content, sg = m.s != null ? R.segs[m.s] : null;
+      return `<div class="moment tone-${tone}"><div class="m-head"><span class="m-time num">${fmtT(m.start_sec)}</span><span class="m-type">${label()}</span>${sg ? `<button class="btn-link" style="font-size:12px;margin-left:auto" data-act="jump" data-to="seg-${m.s}">${L('Xem trong bản chép lời','Show in transcript')}</button>` : ''}</div>
+        ${sg ? `<div class="quote">“${esc(m.quote || segText(sg))}”</div>` : ''}
+        <h4>${esc(m.what)}</h4>${m.why ? `<p class="muted">${esc(m.why)}</p>` : ''}
+        ${m.redo ? `<div class="rewrite"><div class="new"><small>${L('Nói lại thế này','Say it like this')}</small>${esc(m.redo)}</div></div>` : ''}
+        ${m.drill ? `<div class="drill sm">${ic('mic',14)}<span>${esc(m.drill)}</span></div>` : ''}</div>`; }).join('')}</div></div>`;
+}
+function unclearHtml(R){
+  if(!R.unclear || !R.unclear.length) return '';
+  return `<div class="mt"><div class="card"><h3>${L('Từ có thể chưa rõ lời','Words that may not have been clear')}</h3><div class="sub">${L('AI nghe thành từ khác. Thường là do phát âm chưa rõ (dấu thanh, phụ âm đầu), đôi khi do micro hoặc tiếng ồn.','The AI heard a different word. Usually unclear pronunciation (tone, first consonant), sometimes the mic or background noise.')}</div>
+    <div class="unclear">${R.unclear.map(u => `<div><span class="heard">${esc(u.heard)}</span>${ic('arrow',14)}<b>${esc(u.likely)}</b><span class="num muted">${fmtT(u.start_sec)}</span></div>`).join('')}</div></div></div>`;
+}
+function paceSub(lang, r){
+  r = r || (lang === 'en' ? [120,160] : [170,230]);
+  return lang === 'en' ? L(`Từ/phút. Vùng xanh ${r[0]}–${r[1]} là dễ nghe.`, `Words per minute. The green band (${r[0]}–${r[1]}) is easy to follow.`)
+    : L(`Tiếng/phút (mỗi âm tiết là một tiếng). Vùng xanh ${r[0]}–${r[1]} là dễ nghe với tiếng Việt.`, `Syllables per minute. The green band (${r[0]}–${r[1]}) is easy to follow in Vietnamese.`);
+}
 function reportSpeech(s, g, sample){
   const R = s.report, issueAt = {}; R.weak.forEach((w,i) => { if(w.s != null && !(w.s in issueAt)) issueAt[w.s] = i+1; });
   const srv = !!s.server, bs = R.body || {}, bv = k => bs[k] == null ? null : bs[k], bst = v => v == null ? 'warn' : v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad';
@@ -316,17 +348,17 @@ function reportSpeech(s, g, sample){
   const hasBody = srv ? bodyTiles.length > 0 : (s.c.body != null || !!R.body); // máy chủ có điểm tổng "body" nhưng không có số đo chi tiết → coi như chưa có
   /* Mỗi phần là một "tab" riêng của báo cáo (chỉ hiện phần đang chọn). */
   return {
-    'rep-weak': `<div class="card" id="rep-weak"><h3>${L('Điểm cần cải thiện','What to improve')}</h3><div class="sub">${L('Xếp theo mức ảnh hưởng tới người nghe','Ordered by impact on your audience')}</div>
-        <div style="margin-top:6px">${weakList(R.weak, s.goal, w => w.s == null || !R.segs[w.s] ? '' : `<div class="quote" style="margin-top:10px"><small>${L('Bản chép lời','Transcript')} · ${fmtT(R.segs[w.s].t)} · <button class="btn-link" style="font-size:12px" data-act="jump" data-to="seg-${w.s}">${L('Xem vị trí','Show')}</button></small>“${esc(segText(R.segs[w.s]))}”</div>`)}</div></div>${R.rewrites.length ? `<div class="mt"><div class="card"><h3>${L('Diễn đạt tốt hơn','Say it better')}</h3><div class="sub">${L('Gợi ý cho các câu chưa rõ','Suggestions for unclear sentences')}</div>
+    'rep-weak': `${momentsHtml(R)}<div class="card ${R.moments && R.moments.length ? 'mt' : ''}" id="rep-weak"><h3>${R.moments && R.moments.length ? L('Vấn đề của cả bài','Big-picture issues') : L('Điểm cần cải thiện','What to improve')}</h3><div class="sub">${L('Xếp theo mức ảnh hưởng tới người nghe','Ordered by impact on your audience')}</div>
+        <div style="margin-top:6px">${weakList(R.weak, s.goal, w => w.s == null || !R.segs[w.s] ? '' : `<div class="quote" style="margin-top:10px"><small>${L('Bản chép lời','Transcript')} · ${fmtT(R.segs[w.s].t)} · <button class="btn-link" style="font-size:12px" data-act="jump" data-to="seg-${w.s}">${L('Xem vị trí','Show')}</button></small>“${esc(segText(R.segs[w.s]))}”</div>`)}</div></div>${unclearHtml(R)}${R.rewrites.length ? `<div class="mt"><div class="card"><h3>${L('Diễn đạt tốt hơn','Say it better')}</h3><div class="sub">${L('Gợi ý cho các câu chưa rõ','Suggestions for unclear sentences')}</div>
         <div style="margin-top:10px">${R.rewrites.map(w => `<div class="rewrite"><div class="old"><small>${L('Bạn đã nói','You said')}</small>${esc(w.old)}</div><div class="new"><small>${L('Thử nói','Try')}</small>${esc(w.neu)}</div></div>`).join('')}</div></div></div>` : ''}`,
-    'rep-pace': `<div class="card" id="rep-pace"><h3>${L('Tốc độ nói','Pace')}</h3><div class="sub">${L('Từ/phút. Vùng xanh 120–150 là dễ nghe.','Words per minute. The green band (120–150) is easy to follow.')}</div><div style="margin-top:10px">${paceChart(R.pace)}</div></div>`,
+    'rep-pace': `<div class="card" id="rep-pace"><h3>${L('Tốc độ nói','Pace')}</h3><div class="sub">${paceSub(s.lang, R.paceRange)}</div><div style="margin-top:10px">${paceChart(R.pace, R.paceRange)}</div></div>`,
     'rep-tl': timelineCard(R),
     'rep-body': `<div class="card" id="rep-body"><h3>${L('Ngôn ngữ cơ thể','Body language')}</h3><div class="sub">${hasBody ? L('Phân tích từ video: ánh mắt, cử chỉ, biểu cảm, tư thế','From your video: eye contact, gestures, expression, posture') : R.video ? L('Chưa có số đo ngôn ngữ cơ thể cho video này. Tính năng đo trên trình duyệt đang được hoàn thiện.','No body-language measurements for this video yet. In-browser measurement is still being finished.') : L('Bài này nộp bằng âm thanh. Quay video để nhận phân tích ngôn ngữ cơ thể.','This was audio only. Record a video to get body language feedback.')}</div>
       ${hasBody ? `<div class="body-l">${(srv ? bodyTiles : [[L('Ánh mắt','Eye contact'),'38%','bad',L('Nhìn xuống ghi chú 62% thời gian.','Looking at notes 62% of the time.')],[L('Cử chỉ tay','Gestures'),L('Ổn','Good'),'good',L('Dùng tay đếm ý rõ ràng, tự nhiên.','Clear, natural counting gestures.')],[L('Biểu cảm','Expression'),L('Ít','Limited'),'warn',L('Gương mặt ít thay đổi ở phần giữa.','Little change in the middle section.')],[L('Tư thế','Posture'),L('Lệch','Uneven'),'warn',L('Dồn trọng tâm sang một chân, đung đưa nhẹ.','Weight on one leg, slight swaying.')]]).map(([k,v,st,n]) => `<div class="card"><div class="muted" style="font-size:13px">${k}</div><div style="font-size:22px;font-weight:700;margin-top:2px">${v}</div><div class="status" style="color:var(--${st})">${st==='good' ? L('Tốt','Good') : st==='bad' ? L('Cần sửa','Fix') : L('Cần chú ý','Watch')}</div>${n ? `<p class="muted" style="font-size:13px;margin-top:6px">${n}</p>` : ''}</div>`).join('')}</div>` : (sample || R.video ? '' : `<button class="btn btn-outline btn-sm" style="margin-top:12px" data-act="retry" data-id="${s.id}" data-kind="video">${L('Luyện lại bằng video','Practise again on video')}</button>`)}
     </div>`,
-    'rep-qa': qaCard(g, s.goal),
-    'rep-tr': `<div class="card" id="rep-tr"><h3>${L('Bản chép lời','Transcript')}</h3><div class="sub"><span style="color:var(--bad);font-weight:600">${L('Chữ đỏ','Red')}</span>: ${L('từ đệm · số: điểm cần cải thiện','filler words · numbers: issues')}</div>
-        <div class="transcript" style="margin-top:12px">${R.segs.map((sg,i) => `<div class="seg-t" id="seg-${i}"><span class="ts num">${fmtT(sg.t)}</span><span>${sg.p.map(([t,x]) => t === 'f' ? `<span class="f">${esc(x)}</span>` : esc(x)).join('')}${issueAt[i] ? `<span class="iss">#${issueAt[i]}</span>` : ''}</span></div>`).join('')}</div></div>`,
+    'rep-qa': qaCard(g, s.goal, s.questions),
+    'rep-tr': `<div class="card" id="rep-tr"><h3>${L('Bản chép lời','Transcript')}</h3><div class="sub"><span style="color:var(--bad);font-weight:600">${L('Chữ đỏ','Red')}</span>: ${L('từ đệm','filler words')}${R.unclear && R.unclear.length ? ` · <span class="u">${L('gạch sóng','wavy underline')}</span>: ${L('có thể chưa rõ lời','may not have been clear')}` : ''} · ${L('số: điểm cần cải thiện','numbers: issues')}</div>
+        <div class="transcript" style="margin-top:12px">${R.segs.map((sg,i) => `<div class="seg-t" id="seg-${i}"><span class="ts num">${fmtT(sg.t)}</span><span>${sg.p.map(([t,x,y]) => t === 'f' ? `<span class="f">${esc(x)}</span>` : t === 'u' ? `<span class="u" title="${L('Có thể là','Maybe')}: ${esc(y)}">${esc(x)}</span>` : esc(x)).join('')}${issueAt[i] ? `<span class="iss">#${issueAt[i]}</span>` : ''}</span></div>`).join('')}</div></div>`,
   };
 }
 function reportScript(s, g){
@@ -336,7 +368,7 @@ function reportScript(s, g){
     'rep-weak': `<div class="card" id="rep-weak"><h3>${L('Điểm cần cải thiện','What to improve')}</h3><div class="sub">${L('Xếp theo mức ảnh hưởng tới người nghe','Ordered by impact on your audience')}</div>
         <div style="margin-top:6px">${weakList(r.weak, s.goal, w => w.s != null && r.sentences[w.s] ? `<div class="quote" style="margin-top:10px"><small>${L('Trong kịch bản','In your script')} · <button class="btn-link" style="font-size:12px" data-act="jump" data-to="sen-${w.s}">${L('Xem vị trí','Show')}</button></small>“${esc(r.sentences[w.s].t)}”</div>` : '')}</div></div><div class="mt"><div class="card"><h3>${L('Viết lại tốt hơn','Write it better')}</h3><div class="sub">${L('Gọn hơn, dễ nói hơn','Tighter and easier to say')}</div><div style="margin-top:10px">${r.rewrites.length ? r.rewrites.map(w => `<div class="rewrite"><div class="old"><small>${L('Bạn đã viết','You wrote')}</small>${esc(w.old)}</div><div class="new"><small>${L('Thử viết','Try')}</small>${esc(w.neu)}</div></div>`).join('') : `<p class="muted" style="font-size:14px">${L('Không có câu nào cần viết lại.','No sentences need rewriting.')}</p>`}</div></div></div>`,
     'rep-pace': `<div class="card" id="rep-pace"><h3>${L('Số liệu kịch bản','Script stats')}</h3><div class="kv"><span>${L('Số từ','Words')}</span><b class="num">${r.wc}</b><span>${L('Số đoạn','Paragraphs')}</span><b class="num">${r.paras}</b><span>${L('Số câu','Sentences')}</span><b class="num">${r.sentences.length}</b><span>${L('Thời lượng khi nói','Speaking time')}</span><b class="num">${fmtDur(r.estSec)}</b><span>${L(`Phù hợp với ${tx(g.name).toLowerCase()}`, `Ideal for ${tx(g.name).toLowerCase()}`)}</span><b class="num">${g.target[0]}–${g.target[1]} ${L('phút','min')}</b><span>${L('Con số, số liệu','Numbers used')}</span><b class="num">${r.numCount}</b></div></div>`,
-    'rep-qa': qaCard(g, s.goal),
+    'rep-qa': qaCard(g, s.goal, s.questions),
     'rep-tr': `<div class="card" id="rep-tr"><h3>${L('Kịch bản của bạn','Your script')}</h3><div class="sub">${L('Câu được tô màu có số là điểm cần cải thiện tương ứng','Highlighted sentences match the numbered issues')}</div><div class="script-view" style="margin-top:12px">${paras.map(pi => `<p>${r.sentences.filter(x => x.p === pi).map(x => issueAt[x.i] ? `<mark id="sen-${x.i}">${esc(x.t)}</mark><span class="iss">#${issueAt[x.i]}</span>` : esc(x.t)).join(' ')}</p>`).join('')}</div></div>`,
   };
 }
@@ -349,9 +381,10 @@ function timelineCard(R){
     <div class="tl-list">${R.marks.map(m => `<button class="tl-item" data-act="jump" data-to="seg-${m.s}"><span class="num muted">${fmtT(m.t)}</span><span class="dot" style="background:var(--${MARK_TYPES[m.type][0]})"></span><span>${markLabel(m)}</span></button>`).join('')}</div></div>`;
   return gate(html, L('Dòng thời gian lỗi','Issue timeline'), L('Xem chính xác giây nào bạn nói nhanh, dùng từ đệm hay rời mắt khỏi khán giả.','See the exact second you rushed, used fillers or lost eye contact.'), 'timeline');
 }
-function qaCard(g, goal){
+function qaCard(g, goal, own){
   const ini = g.persona.split(' ').pop()[0];
-  const items = g.questions.map((q,i) => {
+  const qs = own && own.length ? own : g.questions; // câu hỏi AI đặt riêng cho bài này; chưa có thì dùng câu mẫu theo loại hình
+  const items = qs.map((q,i) => {
     const a = S.qa[i] || {};
     let body = '';
     if(S.data && can('qa') && a.open){
@@ -359,7 +392,7 @@ function qaCard(g, goal){
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="qa-grade" data-i="${i}" data-goal="${goal}" ${a.state === 'loading' ? 'disabled' : ''}>${a.state === 'loading' ? L('AI đang chấm…','AI is scoring…') : L('Chấm câu trả lời','Score my answer')}</button><button class="btn-text" style="font-size:13px" data-act="qa-open" data-i="${i}">${L('Thu gọn','Collapse')}</button></div>
         ${a.fb ? `<div class="fb" role="status"><div style="display:flex;gap:8px;align-items:center"><span class="score-pill num ${sCls(a.fb.score)}">${a.fb.score}</span><b>${a.fb.head}</b></div>${a.fb.pts.map(x => `<div>• ${x}</div>`).join('')}<div class="hint"><b>${L('Khung gợi ý:','Suggested frame:')}</b> ${L('trả lời thẳng trong 1 câu, đưa 1 bằng chứng, rồi nối lại thông điệp chính.','answer directly in one sentence, give one piece of evidence, then tie back to your message.')}</div></div>` : ''}</div>`;
     }
-    return `<div class="qa-item"><div class="avatar sm">${ini}</div><div style="min-width:0"><div class="quote">“${tx(q)}”</div>${!a.open ? `<button class="btn-link" style="font-size:13px;margin-top:6px" data-act="qa-open" data-i="${i}">${S.data && can('qa') ? (a.fb ? L('Xem lại câu trả lời','Review my answer') : L('Trả lời phản biện','Answer this')) : L('Trả lời phản biện · Pass','Answer this · Pass')}</button>` : ''}${body}</div></div>`;
+    return `<div class="qa-item"><div class="avatar sm">${ini}</div><div style="min-width:0"><div class="quote">“${typeof q === 'string' ? esc(q) : tx(q)}”</div>${!a.open ? `<button class="btn-link" style="font-size:13px;margin-top:6px" data-act="qa-open" data-i="${i}">${S.data && can('qa') ? (a.fb ? L('Xem lại câu trả lời','Review my answer') : L('Trả lời phản biện','Answer this')) : L('Trả lời phản biện · Pass','Answer this · Pass')}</button>` : ''}${body}</div></div>`;
   }).join('');
   return `<div class="card"><div class="card-head"><div class="t"><h3>${L(`Câu hỏi từ ${g.persona}`, `Questions from ${g.persona}`)}</h3>${proChip()}</div></div><div class="sub">${tx(g.role)}. ${L('Trả lời ngay để AI chấm phần hỏi đáp.','Answer now and AI scores your Q&A.')}</div><div class="qa">${items}</div></div>`;
 }

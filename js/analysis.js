@@ -94,8 +94,8 @@ function weakText(w, goal){
 function noteText(n){
   const d = n.data || {};
   const T = {
-    pace_fast:() => L(`Bạn nói nhanh, trung bình ${d.wpm} từ/phút (dễ nghe: 120–150).`, `You speak fast, about ${d.wpm} words per minute (easy range: 120–150).`),
-    pace_slow:() => L(`Bạn nói chậm, trung bình ${d.wpm} từ/phút (dễ nghe: 120–150).`, `You speak slowly, about ${d.wpm} words per minute (easy range: 120–150).`),
+    pace_fast:() => L(`Bạn nói nhanh, trung bình ${d.wpm} tiếng/phút (dễ nghe: ${d.lo || 120}–${d.hi || 150}).`, `You speak fast, about ${d.wpm} per minute (easy range: ${d.lo || 120}–${d.hi || 150}).`),
+    pace_slow:() => L(`Bạn nói chậm, trung bình ${d.wpm} tiếng/phút (dễ nghe: ${d.lo || 120}–${d.hi || 150}).`, `You speak slowly, about ${d.wpm} per minute (easy range: ${d.lo || 120}–${d.hi || 150}).`),
     pace_spike:() => L(`Phút ${d.minute} tốc độ tăng lên ${d.wpm} từ/phút. Hãy tách câu và dừng một nhịp.`, `In minute ${d.minute} your pace spiked to ${d.wpm} wpm. Split sentences and pause.`),
     pace_drop:() => L(`Phút ${d.minute} tốc độ giảm còn ${d.wpm} từ/phút, dễ làm người nghe mất tập trung.`, `In minute ${d.minute} your pace dropped to ${d.wpm} wpm, which can lose listeners.`),
     filler_high:() => L(`Có ${d.count} từ đệm, khoảng ${d.perMin} từ mỗi phút.`, `${d.count} filler words, about ${d.perMin} per minute.`),
