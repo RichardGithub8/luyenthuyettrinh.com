@@ -91,12 +91,13 @@ function lineChart(data, {h=200, min=40, max=100, ticks=[40,60,80,100], series2=
   pts.forEach((p,i) => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === n-1 ? 6 : 4}" fill="${i === n-1 ? 'var(--blue)' : '#fff'}" stroke="var(--blue)" stroke-width="2"/><text x="${p[0]}" y="${H-8}" text-anchor="middle">${esc(data[i].label)}</text>`; });
   return s + `<text class="lbl-v" x="${pts[n-1][0]}" y="${pts[n-1][1]-12}" text-anchor="middle">${data[n-1].v}</text></svg>`;
 }
-function paceChart(vals){
-  const W=640, H=200, pl=34, pr=10, pt=14, pb=28, max=200, y = v => pt + (max-v)*(H-pt-pb)/max, bw = (W-pl-pr)/Math.max(vals.length, 3);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Tốc độ nói theo từng phút','Speaking pace per minute')}"><rect class="band-ok" x="${pl}" y="${y(150)}" width="${W-pl-pr}" height="${y(120)-y(150)}"/>`;
-  [0,50,100,150,200].forEach(t => { s += `<line class="grid-l" x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${t}</text>`; });
+function paceChart(vals, range){
+  const [lo, hi] = range || [120, 150], max = Math.max(200, Math.ceil(Math.max(hi + 40, ...vals) / 50) * 50), step = max / 4;
+  const W=640, H=200, pl=34, pr=10, pt=14, pb=28, y = v => pt + (max-v)*(H-pt-pb)/max, bw = (W-pl-pr)/Math.max(vals.length, 3);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Tốc độ nói theo từng phút','Speaking pace per minute')}"><rect class="band-ok" x="${pl}" y="${y(hi)}" width="${W-pl-pr}" height="${y(lo)-y(hi)}"/>`;
+  [0,1,2,3,4].map(k => k * step).forEach(t => { s += `<line class="grid-l" x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end">${t}</text>`; });
   const every = Math.ceil(vals.length/10);
-  vals.forEach((v,i) => { const x = pl + i*bw + bw*.22, w = bw*.56; s += `<rect class="bar ${v > 150 ? 'over' : ''}" x="${x}" y="${y(v)}" width="${w}" height="${y(0)-y(v)}" rx="4"/>`; if(vals.length <= 10) s += `<text class="lbl-v" x="${x+w/2}" y="${y(v)-6}" text-anchor="middle">${v}</text>`; if(i % every === 0) s += `<text x="${x+w/2}" y="${H-8}" text-anchor="middle">${L('Phút','Min')} ${i+1}</text>`; });
+  vals.forEach((v,i) => { const x = pl + i*bw + bw*.22, w = bw*.56; s += `<rect class="bar ${v > hi || v < lo ? 'over' : ''}" x="${x}" y="${y(v)}" width="${w}" height="${y(0)-y(v)}" rx="4"/>`; if(vals.length <= 10) s += `<text class="lbl-v" x="${x+w/2}" y="${y(v)-6}" text-anchor="middle">${v}</text>`; if(i % every === 0) s += `<text x="${x+w/2}" y="${H-8}" text-anchor="middle">${L('Phút','Min')} ${i+1}</text>`; });
   return s + '</svg>';
 }
 function ring(v, size=150, count=false){

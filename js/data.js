@@ -238,14 +238,8 @@ We charge an 8% fee on every booking. With 50 courts, we expect revenue of 120 m
 We are raising 1.5 billion dong to expand to 50 courts over the next 12 months. Thank you.`,
 };
 
-const LIVE_TIPS = [
-  [6,{vi:'Mở bài tốt. Thử nhìn thẳng vào camera ở câu tiếp theo.', en:'Good opening. Try looking straight at the camera in the next sentence.'}],
-  [12,{vi:'Bạn vừa nói “ừm” 2 lần liên tiếp. Dừng im lặng 1 giây sẽ tốt hơn.', en:'You just said “um” twice. A one-second silent pause works better.'}],
-  [20,'Q'],
-  [28,{vi:'Tốc độ đang lên 168 từ/phút. Chậm lại một chút.', en:'Your pace is up to 168 words per minute. Slow down a little.'}],
-  [38,{vi:'Ngắt nghỉ sau ý chính rất tốt, giữ nhịp này.', en:'Great pause after your key point. Keep this rhythm.'}],
-  [48,'Q'],
-];
+/* Giây (trong mỗi phút) mà khán giả AI đặt một câu hỏi để bạn nghĩ trước. Gợi ý về cách nói lấy từ số đo thật (main.js liveTip). */
+const LIVE_TIPS = [20, 48];
 const AN_STEPS = {
   speech:[{vi:'Tải bài nói lên máy chủ', en:'Uploading your talk'},{vi:'Chuyển giọng nói thành văn bản', en:'Transcribing speech'},{vi:'Phân tích nội dung và cấu trúc', en:'Analysing content and structure'},{vi:'Đo tốc độ nói và ngắt nghỉ', en:'Measuring pace and pauses'},{vi:'Phát hiện từ đệm', en:'Detecting filler words'},{vi:'Phân tích ngôn ngữ cơ thể', en:'Analysing body language'},{vi:'Viết báo cáo và gợi ý', en:'Writing your report'}],
   script:[{vi:'Đọc kịch bản', en:'Reading your script'},{vi:'Tách đoạn và câu', en:'Splitting paragraphs and sentences'},{vi:'Phân tích nội dung và cấu trúc', en:'Analysing content and structure'},{vi:'Kiểm tra mở bài và kết bài', en:'Checking opening and closing'},{vi:'Ước lượng thời lượng khi nói', en:'Estimating speaking time'},{vi:'Viết báo cáo và gợi ý', en:'Writing your report'}],

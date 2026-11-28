@@ -41,7 +41,8 @@ const segFor = (segs, sec) => { if(sec == null) return null; let k = 0; segs.for
 /* Báo cáo của backend (analysis_results) → dạng giao diện đang vẽ. */
 function adaptResult(base, v, text){
   const r = v.result || {}, f = r.feedback || {}, c = r.criteria_scores || {}, mock = r.llm_model === 'mock-llm' || r.stt_model === 'mock-stt' || (r.stt_model == null && base.kind !== 'script');
-  const s = {...base, c, score:r.overall_score, full:true, server:true, mock, summary:f.summary || '', strengths:f.strengths || [], notes:f.delivery_notes || [], questions:f.audience_questions || []};
+  const s = {...base, c, score:r.overall_score, full:true, server:true, mock, summary:f.summary || '', strengths:f.strengths || [], notes:f.delivery_notes || [], questions:f.audience_questions || [],
+    priority:f.priority || null, reasons:f.criteria_reasons || {}};
   if(base.kind === 'script'){
     const sp = splitScript(text), st = f.script_stats || {};
     s.script = {wc:st.wordCount || 0, paras:st.paragraphs || sp.paras, estSec:st.estSec || 0, sentences:sp.sentences, numCount:st.numbers || 0, weakTotal:0,
@@ -53,21 +54,26 @@ function adaptResult(base, v, text){
   const m = r.speech_metrics || {}, fillers = m.fillers || [];
   const segs = ((r.transcript && r.transcript.segments) || []).map(g => {
     let p = [['n', g.text]];
-    fillers.filter(x => x.start >= g.start && x.start < g.end).slice(0, 4).forEach(x => {
-      p = p.flatMap(([t, str]) => { if(t !== 'n') return [[t, str]]; const k = str.toLowerCase().indexOf(String(x.text).toLowerCase()); if(k < 0) return [[t, str]];
-        return [['n', str.slice(0, k)], ['f', str.slice(k, k + x.text.length)], ['n', str.slice(k + x.text.length)]].filter(y => y[1]); });
-    });
+    /* Tách đoạn thường thành [loại, chữ]: 'f' từ đệm, 'u' từ có thể nghe chưa rõ (kèm từ có lẽ định nói). */
+    const mark = (needle, type, extra) => { p = p.flatMap(([t, str, x]) => { if(t !== 'n') return [[t, str, x]]; const k = str.toLowerCase().indexOf(String(needle).toLowerCase()); if(k < 0) return [[t, str]];
+      return [['n', str.slice(0, k)], [type, str.slice(k, k + needle.length), extra], ['n', str.slice(k + needle.length)]].filter(y => y[1]); }); };
+    fillers.filter(x => x.start >= g.start && x.start < g.end).slice(0, 4).forEach(x => mark(x.text, 'f'));
+    (f.unclear_words || []).filter(u => Math.abs(u.start_sec - g.start) < 0.05).forEach(u => mark(u.heard, 'u', u.likely));
     return {t:Math.round(g.start), p};
   });
   const weak = (f.issues || []).map(i => ({title:i.title, detail:i.detail, fix:i.fix, s:segFor(segs, i.start_sec)}));
   const marks = [];
   fillers.slice(0, 6).forEach(x => marks.push({type:'filler', t:x.start, s:segFor(segs, x.start), label:L(`Từ đệm “${x.text}”`, `Filler “${x.text}”`)}));
   (m.longPauses || []).slice(0, 4).forEach(x => marks.push({type:'pace', t:x.start, s:segFor(segs, x.start), label:L(`Ngắt nghỉ ${x.durationSec} giây`, `${x.durationSec}s pause`)}));
-  weak.forEach(w => { if(w.s != null) marks.push({type:'structure', t:segs[w.s].t, s:w.s, label:w.title}); });
+  const moments = (f.moments || []).map(m => ({...m, s:segFor(segs, m.start_sec)}));
+  const MT = {pace:'pace', pause:'pace', filler:'filler', clarity:'filler', emphasis:'pace'};
+  if(moments.length) moments.forEach(m => { if(m.s != null) marks.push({type:MT[m.type] || 'structure', t:m.start_sec, s:m.s, label:m.what}); });
+  else weak.forEach(w => { if(w.s != null) marks.push({type:'structure', t:segs[w.s].t, s:w.s, label:w.title}); });
   marks.sort((a, b) => a.t - b.t);
   const dur = Math.max(1, m.durationSec || base.dur);
   s.fillers = m.fillerCount || 0; s.dur = dur;
-  s.report = {segs, weak, marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(r.body_metrics && r.body_metrics.scores) || null,
+  s.report = {segs, weak, moments, unclear:f.unclear_words || [], paceRange:f.pace_range || m.paceRange || (base.lang === 'en' ? [120,160] : [170,230]),
+    marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(r.body_metrics && r.body_metrics.scores) || null,
     rewrites:(f.rewrites || []).map(w => ({old:w.original, neu:w.improved}))};
   return s;
 }

@@ -149,7 +149,8 @@ function beginRec(r, stream, sim){
   r.state = 'live'; r.sim = sim; r.stream = stream;
   if(stream){
     try { r.ctx = new (window.AudioContext || window.webkitAudioContext)(); const src = r.ctx.createMediaStreamSource(stream); r.analyser = r.ctx.createAnalyser(); r.analyser.fftSize = 256; src.connect(r.analyser); } catch(e){}
-    if(r.analyser){ r.voice = 0; const buf = new Uint8Array(r.analyser.fftSize); r.lvTimer = setInterval(() => sampleVoice(r, buf), 100); }
+    if(r.analyser){ try { const lv = r.ctx.createAnalyser(); lv.fftSize = 1024; r.ctx.createMediaStreamSource(stream).connect(lv); r.lv = lv; } catch(e){ r.lv = r.analyser; }
+      r.m = {voicedMs:0, silRun:0, talkRun:0, pauses:0, level:0, noise:.01, quiet:0, n:0, cool:{}}; const buf = new Uint8Array(r.lv.fftSize); r.lvTimer = setInterval(() => sampleLive(r, buf), LIVE_MS); }
     if(window.MediaRecorder){ try { r.mr = new MediaRecorder(stream); r.mr.ondataavailable = e => { if(e.data && e.data.size) r.chunks.push(e.data); }; r.mr.start(1000); } catch(e){ r.mr = null; } }
   }
   clearInterval(r.timer); r.timer = setInterval(() => tick(r), 1000);
@@ -163,18 +164,17 @@ function attachRec(){
 function tick(r){
   if(S.rec !== r || r.paused || r.state !== 'live') return;
   r.t++; updateRecUI(r);
-  if(r.t > 3 && Math.random() < .12){ r.fill++; const f = $('#k-fill'); if(f) f.textContent = r.fill; }
-  if(r.t % 17 === 0){ r.pause++; const f = $('#k-pause'); if(f) f.textContent = r.pause; }
   if(plan().live){
-    const hit = LIVE_TIPS.find(x => x[0] === r.t % 60);
-    if(hit){ const g = GOALS[S.draft.goal], tip = hit[1] === 'Q' ? {q:true, at:fmtT(r.t), text:`${g.persona}: “${tx(g.questions[r.qi++ % g.questions.length])}”`} : {at:fmtT(r.t), text:tx(hit[1])}; r.tips.unshift(tip); const live = $('#live'); if(live){ if(r.tips.length === 1) live.innerHTML = ''; live.insertAdjacentHTML('afterbegin', tipHtml(tip)); } }
+    const g = GOALS[S.draft.goal], measured = liveTip(r);
+    const tip = measured ? {at:fmtT(r.t), text:measured} : LIVE_TIPS.includes(r.t % 60) ? {q:true, at:fmtT(r.t), text:`${g.persona}: “${tx(g.questions[r.qi++ % g.questions.length])}”`} : null;
+    if(tip){ r.tips.unshift(tip); const live = $('#live'); if(live){ if(r.tips.length === 1) live.innerHTML = ''; live.insertAdjacentHTML('afterbegin', tipHtml(tip)); } }
   }
   const max = S.draft.placement ? 60 : CONFIG.maxRecordSec;
   if(r.t >= max){ toast(S.draft.placement ? L('Hết 60 giây, đang nộp bài test.','60 seconds up, submitting your test.') : L('Đã đạt thời lượng tối đa 30 phút.','Reached the 30-minute maximum.')); stopRec(); }
 }
 function updateRecUI(r){
   const el = $('#timer'); if(el) el.textContent = fmtT(r.t);
-  if(r.t > 3){ const w = $('#k-wpm'), v = Math.round(132 + Math.sin(r.t/6)*22 + Math.random()*8); if(w) w.textContent = v; const k = $('#kpi-wpm'); if(k) k.className = 'kpi ' + (v > 150 || v < 110 ? 'warn' : 'ok'); }
+  if(r.m){ const tk = $('#k-talk'), pz = $('#k-pause'); if(tk) tk.textContent = r.t ? Math.min(100, Math.round(r.m.voicedMs / (r.t*10))) + '%' : '–'; if(pz) pz.textContent = r.m.pauses; }
   const pr = $('#rec-prog'); if(pr) pr.style.width = Math.min(100, r.t / (S.draft && S.draft.placement ? 60 : CONFIG.maxRecordSec) * 100) + '%';
   const n = $('#over-note'); if(n) n.innerHTML = overNote(r);
 }
@@ -195,15 +195,52 @@ function drawWave(r){
   }
   r.raf = requestAnimationFrame(() => drawWave(r));
 }
-/* Đo mức âm lượng mỗi 100 ms; r.voice đếm số khung có tiếng nói (RMS > ngưỡng). Dưới VOICE_MIN khung ≈ không nghe thấy ai nói. */
-const VOICE_RMS = 0.03, VOICE_MIN = 20;
-function sampleVoice(r, buf){
-  if(r.paused || !r.analyser) return;
-  r.analyser.getByteTimeDomainData(buf);
+/*
+ * Số đo THẬT trong lúc ghi (chỉ dựa trên âm lượng micro, không đoán nội dung):
+ *  - voicedMs: tổng thời gian có tiếng nói (RMS vượt ngưỡng, ngưỡng tự thích nghi với tiếng ồn nền)
+ *  - pauses: số lần im lặng ≥ 2,5 giây sau khi đã bắt đầu nói
+ *  - talkRun: thời gian nói liền không có khoảng ngắt hơi ≥ 0,35 giây (dấu hiệu nói dồn)
+ *  - quiet: thời gian liên tục giọng quá nhỏ
+ * Tốc độ nói và từ đệm cần bản chép lời nên chỉ có trong báo cáo.
+ */
+const LIVE_MS = 50, VOICE_MIN_MS = 2000, PAUSE_MS = 2500, BREATH_MS = 350, QUIET_RMS = 0.035;
+function sampleLive(r, buf){
+  if(r.paused || !r.lv) return;
+  r.lv.getByteTimeDomainData(buf);
   let sum = 0; for(let i = 0; i < buf.length; i++){ const v = (buf[i] - 128)/128; sum += v*v; }
-  if(Math.sqrt(sum/buf.length) > VOICE_RMS) r.voice++;
+  const rms = Math.sqrt(sum/buf.length), m = r.m;
+  /* Mức ồn nền: hạ nhanh khi yên tĩnh; chỉ nâng dần từ các khung gần mức ồn (không bao giờ từ tiếng nói to). */
+  if(rms < m.noise) m.noise = m.noise*.9 + rms*.1; else if(rms < m.noise*3) m.noise = Math.min(.03, m.noise*.995 + rms*.005);
+  const voiced = rms > Math.max(.01, m.noise*2);
+  m.level = m.level*.75 + rms*.25;
+  if(voiced){
+    if(m.silRun >= BREATH_MS) m.talkRun = 0;
+    m.voicedMs += LIVE_MS; m.talkRun += LIVE_MS; m.silRun = 0;
+    m.quiet = rms < QUIET_RMS ? m.quiet + LIVE_MS : Math.max(0, m.quiet - LIVE_MS*2);
+  } else {
+    m.silRun += LIVE_MS;
+    if(m.silRun === PAUSE_MS && m.voicedMs > 0) m.pauses++;
+  }
+  if(++m.n % 4 === 0) updateLevelUI(r);
 }
-function releaseRec(r){ clearInterval(r.timer); clearInterval(r.lvTimer); cancelAnimationFrame(r.raf); if(r.stream) r.stream.getTracks().forEach(t => t.stop()); try { if(r.ctx) r.ctx.close(); } catch(e){} }
+function updateLevelUI(r){
+  const b = $('#k-lvl'); if(!b) return;
+  const m = r.m, pct = Math.min(100, Math.round(m.level / .2 * 100));
+  b.style.width = pct + '%';
+  const low = m.quiet > 3000, t = $('#k-lvl-t');
+  b.className = low ? 'low' : '';
+  if(t) t.textContent = m.silRun > 600 ? L('Im lặng','Silent') : low ? L('Hơi nhỏ','A bit quiet') : L('Tốt','Good');
+}
+/* Gợi ý trực tiếp chỉ khi số đo thật cho thấy vấn đề; mỗi loại có thời gian chờ để không làm phiền. */
+function liveTip(r){
+  const m = r.m; if(!m || r.sim) return null;
+  const ok = (k, gap) => { if(m.cool[k] && r.t - m.cool[k] < gap) return false; m.cool[k] = r.t; return true; };
+  if(m.talkRun >= 25000 && ok('run', 30)) return L(`Bạn đã nói liền ${Math.round(m.talkRun/1000)} giây không ngắt hơi. Dừng một nhịp sau ý vừa rồi để người nghe kịp theo.`, `You’ve spoken for ${Math.round(m.talkRun/1000)} seconds without a breath. Pause after this point so listeners can keep up.`);
+  if(m.silRun >= 4000 && m.voicedMs > 3000 && ok('sil', 20)) return L('Bạn đã im lặng 4 giây. Hít một hơi, nhìn lại ý tiếp theo rồi nói tiếp.', 'You’ve been silent for 4 seconds. Take a breath, check your next point and carry on.');
+  if(m.quiet >= 6000 && ok('quiet', 30)) return L('Giọng đang hơi nhỏ. Nói to và rõ hơn một chút, như đang nói với người ở cuối phòng.', 'Your voice is a bit quiet. Speak up a little, as if to someone at the back of the room.');
+  return null;
+}
+function releaseRec(r){ clearInterval(r.timer); clearInterval(r.lvTimer); r.lv = null; cancelAnimationFrame(r.raf); if(r.stream) r.stream.getTracks().forEach(t => t.stop()); try { if(r.ctx) r.ctx.close(); } catch(e){} }
 function cleanupRec(){ const r = S.rec; if(!r) return; if(r.mr && r.mr.state !== 'inactive'){ r.mr.onstop = null; try { r.mr.stop(); } catch(e){} } releaseRec(r); S.rec = null; }
 function stopRec(){
   const r = S.rec; if(!r || r.state !== 'live') return;
@@ -213,7 +250,7 @@ function stopRec(){
     releaseRec(r); S.rec = null;
     if(!blob || !blob.size){ toast(L('Không thu được âm thanh. Hãy kiểm tra micro rồi ghi lại.','No audio was captured. Check your microphone and record again.'), 'err'); return go(d.placement ? 'bai-test' : 'luyen-tap'); }
     const kind = d.kind === 'video' ? 'video' : 'audio';
-    if(r.analyser && r.voice < VOICE_MIN){ S.silent = {blob, dur, kind}; S.modal = {type:'silent'}; return render(); }
+    if(r.m && r.m.voicedMs < VOICE_MIN_MS){ S.silent = {blob, dur, kind}; S.modal = {type:'silent'}; return render(); }
     Practice.startMedia(blob, dur, kind, 'recording');
   };
   if(r.mr && r.mr.state !== 'inactive'){ r.mr.onstop = () => done(new Blob(r.chunks, {type:r.mr.mimeType || (d.kind === 'video' ? 'video/webm' : 'audio/webm')})); r.mr.stop(); }
