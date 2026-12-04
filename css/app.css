@@ -1160,3 +1160,44 @@ h3{font-family:var(--font-d);font-weight:500;letter-spacing:-.01em}
 .body-dim .ev svg{flex:none;margin-top:3px;color:var(--t-ink)}
 .away-fix{display:flex;gap:5px;align-items:flex-start;margin-top:3px;color:var(--good);font-size:12.5px}
 @media (max-width:760px){.body-dims{grid-template-columns:1fr}}
+
+/* ---------- Thang điểm 100 (rubric) ---------- */
+.chip-btn{cursor:pointer;font:inherit;font-size:inherit}
+.chip-btn:hover{border-color:var(--t,var(--blue));color:var(--ink)}
+.rb-top{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.rb-top-i{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px}
+.rb-top-i .ix{width:28px;height:28px;border-radius:50%;background:var(--t-50);color:var(--t-ink);display:grid;place-items:center;font-weight:700;font-size:13px}
+.rb-top-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rb-top-i p{margin-top:4px;font-size:14px}
+.rb-g-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.rb-g-head b{font-size:20px}
+.rb-crits{display:flex;flex-direction:column;margin-top:12px;border-top:1px solid var(--line)}
+.rb-crit{border-bottom:1px solid var(--line)}
+.rb-crit>summary,.rb-crit.off{display:grid;grid-template-columns:30px minmax(0,1.4fr) minmax(60px,1fr) 58px 76px;gap:10px;align-items:center;padding:11px 0;font-size:14px}
+.rb-crit>summary{cursor:pointer;list-style:none}
+.rb-crit>summary::-webkit-details-marker{display:none}
+.rb-crit>summary:hover .rb-name{color:var(--blue)}
+.rb-crit[open]>summary .rb-name{font-weight:600}
+.rb-crit.off{grid-template-columns:30px minmax(0,1.4fr) minmax(0,2fr);color:var(--muted)}
+.rb-id{font-size:12px;color:var(--faint);font-weight:600}
+.rb-sc{text-align:right}.rb-sc small{color:var(--faint);font-weight:500}
+.rb-pts{text-align:right;font-size:12.5px}
+.rb-why{font-size:13px;text-align:right}
+.rb-detail{padding:2px 0 14px 40px}
+.rb-m{width:100%;border-collapse:collapse;font-size:13.5px}
+.rb-m td{padding:6px 8px 6px 0;border-top:1px dashed var(--line)}
+.rb-m td:nth-child(2),.rb-m td:nth-child(3){text-align:right;white-space:nowrap}
+.rb-m tr.off td{color:var(--faint)}
+.rb-ev{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13.5px}
+.rb-ev>div{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:baseline}
+.rb-ev .btn-link{font-size:13px}
+.rb-detail .fix{margin-top:10px}
+.rb-foot{font-size:12.5px;margin-top:14px}
+@media (max-width:640px){
+  .rb-crit>summary{grid-template-columns:26px minmax(0,1fr) 54px;row-gap:6px}
+  .rb-crit>summary .track{grid-column:2/4;grid-row:2}
+  .rb-crit>summary .rb-pts{display:none}
+  .rb-crit.off{grid-template-columns:26px minmax(0,1fr)}
+  .rb-crit.off .rb-why{grid-column:2;text-align:left}
+  .rb-detail{padding-left:0}
+}
