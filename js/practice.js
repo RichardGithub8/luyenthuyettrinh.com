@@ -61,7 +61,7 @@ function adaptResult(base, v, text){
     (f.unclear_words || []).filter(u => Math.abs(u.start_sec - g.start) < 0.05).forEach(u => mark(u.heard, 'u', u.likely));
     return {t:Math.round(g.start), p};
   });
-  const weak = (f.issues || []).map(i => ({title:i.title, detail:i.detail, fix:i.fix, s:segFor(segs, i.start_sec)}));
+  const weak = (f.issues || []).map(i => ({title:i.title, detail:i.detail, fix:i.fix, cat:i.category, s:segFor(segs, i.start_sec)}));
   const marks = [];
   fillers.slice(0, 6).forEach(x => marks.push({type:'filler', t:x.start, s:segFor(segs, x.start), label:L(`Từ đệm “${x.text}”`, `Filler “${x.text}”`)}));
   (m.longPauses || []).slice(0, 4).forEach(x => marks.push({type:'pace', t:x.start, s:segFor(segs, x.start), label:L(`Ngắt nghỉ ${x.durationSec} giây`, `${x.durationSec}s pause`)}));
@@ -76,6 +76,7 @@ function adaptResult(base, v, text){
   s.fillers = m.fillerCount || 0; s.dur = dur;
   s.report = {segs, weak, moments, unclear:f.unclear_words || [], paceRange:f.pace_range || m.paceRange || (base.lang === 'en' ? [120,160] : [170,230]),
     marks:marks.filter(x => x.s != null).slice(0, 14), pace:m.wpmPerMinute || [], dur, video:base.kind === 'video', body:(bm && bm.scores) || null, bodyM:bm, bodyCoach:f.body_coach || null, rubric:f.rubric || null,
+    dims:f.report_version >= 3 && f.dimensions ? {overall:f.overall || {score:r.overall_score}, dimensions:f.dimensions, overview:f.overview || {}} : null,
     rewrites:(f.rewrites || []).map(w => ({old:w.original, neu:w.improved}))};
   return s;
 }
